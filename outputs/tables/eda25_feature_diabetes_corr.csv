@@ -1,0 +1,7 @@
+feature,correlation_with_diabetes
+blood_glucose_level,0.42
+HbA1c_level,0.401
+age,0.258
+bmi,0.214
+hypertension,0.198
+heart_disease,0.172

@@ -1,0 +1,9 @@
+feature,coefficient
+HbA1c_level,2.4969
+blood_glucose_level,1.365
+age,1.0806
+bmi,0.607
+hypertension,0.2074
+smoking_history,0.1586
+gender,0.144
+heart_disease,0.1396

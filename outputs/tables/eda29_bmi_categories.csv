@@ -1,0 +1,5 @@
+BMI category,count,diabetes_rate
+Underweight,8521,0.008
+Normal,22291,0.039
+Overweight,45705,0.073
+Obese,23483,0.18

@@ -1,0 +1,10 @@
+column,missing_count,missing_percent
+gender,0,0.0
+age,0,0.0
+hypertension,0,0.0
+heart_disease,0,0.0
+smoking_history,0,0.0
+bmi,0,0.0
+HbA1c_level,0,0.0
+blood_glucose_level,0,0.0
+diabetes,0,0.0

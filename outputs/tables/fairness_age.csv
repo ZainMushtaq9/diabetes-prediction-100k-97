@@ -1,0 +1,3 @@
+age_group,n,diabetic_true,accuracy,recall
+Age < 40,8663,150,0.9941,0.66
+Age >= 40,10563,1546,0.9534,0.6818

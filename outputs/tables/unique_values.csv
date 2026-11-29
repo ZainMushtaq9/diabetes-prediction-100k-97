@@ -1,0 +1,10 @@
+column,unique_values,min,max
+gender,3,Female,Other
+age,102,0.08,80.0
+hypertension,2,0,1
+heart_disease,2,0,1
+smoking_history,6,No Info,not current
+bmi,4247,10.01,95.69
+HbA1c_level,18,3.5,9.0
+blood_glucose_level,18,80,300
+diabetes,2,0,1

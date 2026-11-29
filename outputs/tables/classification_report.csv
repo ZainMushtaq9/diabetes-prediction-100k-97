@@ -1,0 +1,7 @@
+model,class,precision,recall,f1,support
+Random Forest (default),0,0.9713,0.9958,0.9834,17530
+Random Forest (default),1,0.941,0.6963,0.8004,1696
+Logistic Regression,0,0.9653,0.9896,0.9773,17530
+Logistic Regression,1,0.8543,0.6327,0.727,1696
+k-NN (k=5),0,0.9648,0.9912,0.9778,17530
+k-NN (k=5),1,0.8726,0.6262,0.7291,1696

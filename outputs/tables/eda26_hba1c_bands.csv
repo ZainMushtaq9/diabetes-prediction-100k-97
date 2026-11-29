@@ -1,0 +1,4 @@
+HbA1c band,count,diabetes_rate
+<5.7 normal,46270,0.015
+5.7-6.5 prediabetes,41295,0.078
+>6.5 diabetes range,12435,0.368
