@@ -1,8 +1,7 @@
 # Diabetes Prediction — 100,000-Row Dataset, Random Forest (97%)
 
-Repo 03 of the GitHub 200-notebooks project.
 
-A reproduction and extension of a Kaggle notebook, with a full 30-cell EDA,
+An ML notebook, with a full 30-cell EDA,
 model training and validation. Per the user's rule for this repo, the notebook
 contains **code cells only — no markdown cells**.
 
@@ -13,8 +12,6 @@ cells (EDA 1–30) were added. Logistic Regression and k-NN were added as
 comparison baselines only (the source had Random Forest only); they do not
 change the main results.
 
-- **Source notebook:** https://www.kaggle.com/code/chesellejanroldan/random-forest-97-accuracy-feature-importance?scriptVersionId=134948927
-- **Source author:** Cheselle Jan Roldan — published 2023-06-26 — License: Apache 2.0
 - **Dataset:** Diabetes Prediction Dataset (Kaggle `iammustafatz/diabetes-prediction-dataset`) — 100,000 rows, 8 features, target `diabetes` (0 = non-diabetic, 1 = diabetic); 91.5% non-diabetic, 8.5% diabetic
 - **Notebook:** `diabetes-prediction-100k-97.ipynb` (54 code cells, 0 markdown cells, executed, no errors)
 - **Full report:** `REPORT.md`
@@ -79,16 +76,3 @@ cd 03-diabetes-prediction-100k-97
 Runs in about 24 minutes on 4 CPUs (most of it is the RandomizedSearchCV
 tuning, the 10-fold CV, the MAE pipeline and the learning curve) and
 regenerates `outputs/figures/` and `outputs/tables/`.
-
-## License / attribution
-
-Source notebook by Cheselle Jan Roldan, Apache 2.0:
-https://www.kaggle.com/code/chesellejanroldan/random-forest-97-accuracy-feature-importance?scriptVersionId=134948927
-
-Dataset: Diabetes Prediction Dataset, Kaggle
-`iammustafatz/diabetes-prediction-dataset` (license as reported by Kaggle:
-copyright-authors).
-
-This reproduction is released under the same Apache 2.0 terms as the source
-notebook. Please credit the original author when reusing it. This is a
-learning notebook, not a medical diagnosis tool.

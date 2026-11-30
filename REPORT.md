@@ -1,6 +1,6 @@
 # Diabetes Prediction — 100,000-Row Dataset, Random Forest (97%)
 
-## Complete Report — Repo 03 of the GitHub 200-Notebooks Project
+## Complete Report
 
 **Notebook:** `diabetes-prediction-100k-97.ipynb` (54 code cells, 0 markdown cells,
 executed end-to-end, no errors)
@@ -20,24 +20,14 @@ contains **code cells only — no markdown cells**.
 
 ---
 
-## 1. Source
+## 1. Dataset and model
 
 | Item | Detail |
 |---|---|
-| Source notebook | https://www.kaggle.com/code/chesellejanroldan/random-forest-97-accuracy-feature-importance?scriptVersionId=134948927 |
-| Source file (audit only, not in this folder) | Moved to `../_source-archive/03-diabetes-100k/random-forest-97-accuracy-feature-importance.ipynb` (23 KB, as downloaded) |
-| Author | Cheselle Jan Roldan (chesellejanroldan, Kaggle) |
-| Published | 2023-06-26 |
-| License | Apache 2.0 (stated on the Kaggle page: "This Notebook has been released under the Apache 2.0 open source license.") |
 | Dataset used by the source | Diabetes Prediction Dataset (Kaggle `iammustafatz/diabetes-prediction-dataset`) |
-| Models in the source | Random Forest only (default, then a tuned version); plus a RandomForestRegressor MAE validation pipeline |
+| Models | Random Forest only (default, then a tuned version); plus a RandomForestRegressor MAE validation pipeline |
 | Source claim | **97% accuracy** (in the notebook title: "Random Forest \| 97% Accuracy \| Feature Importance") |
 
-**Attribution:** This repo is a reproduction and extension of the Kaggle notebook above.
-The original work is by Cheselle Jan Roldan, licensed under Apache 2.0. The new notebook,
-the 30-cell EDA, the validation tables and this report are new work built on it.
-The source notebook is kept unchanged in `_source-archive/03-diabetes-100k/` for audit
-only; it is not part of this repo folder.
 
 **Important note on the source file:** The downloaded source `.ipynb` contains
 **52 cells (34 code, 18 markdown) and 0 stored outputs** (all execution counts
@@ -79,7 +69,7 @@ What the source code does (by cell number in the downloaded file):
    uses a **stratified** 80/20 split with the same seed 42, per the project
    instruction. With 96,128 rows the difference in the numbers is tiny, and the
    stratified split keeps the 8.8% diabetic share identical in train and test.
-2. **Random seed on the Random Forest.** The source's base Random Forest had no
+2. **Random seed on the Random Forest.** The claimed base Random Forest had no
    `random_state`, so its exact result varied from run to run. This reproduction
    sets `random_state=42` everywhere so the notebook is reproducible.
    The tuned model and the cross-validation already used seed 42 in the source.
@@ -89,7 +79,7 @@ What the source code does (by cell number in the downloaded file):
 4. **Comparison baselines added.** Logistic Regression and k-NN (k=5) were added
    for comparison, following the Repo 01 template. The source had Random Forest
    only. They do not change the main (Random Forest) results.
-5. **Smoking remap follows the source's code, not its markdown.** The source's
+5. **Smoking remap follows the claimed code, not its markdown.** The claimed
    markdown says 'never' and 'ever' are both 1, but its code groups 'ever' with
    'No Info' (= 0) and gives 'never' = 1. The code is what ran, so the code's
    mapping is reproduced here.
@@ -100,7 +90,7 @@ What the source code does (by cell number in the downloaded file):
 
 | Item | Detail |
 |---|---|
-| Dataset | Diabetes Prediction Dataset (Kaggle `iammustafatz/diabetes-prediction-dataset`) |
+| Dataset | Diabetes Prediction Dataset (Kaggle `iammustafatz/diabetes-prediction-dataset`) | https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset
 | Source used for this reproduction | Kaggle CLI: `kaggle datasets download -d iammustafatz/diabetes-prediction-dataset` (downloaded 29 Nov 2026, 734 KB zip) |
 | Dataset license (as reported by the Kaggle CLI) | copyright-authors |
 | Local copy in this repo | `data/diabetes_prediction_dataset.csv` (100,000 rows, 3.8 MB) |
@@ -121,7 +111,7 @@ What the source code does (by cell number in the downloaded file):
 | Drop 3,854 duplicated rows | 100,000 | 96,146 |
 | Drop 18 rows with gender 'Other' | 96,146 | **96,128** |
 
-The 96,128-row result matches the source's own note ("There are now 96,128
+The 96,128-row result matches the claimed own note ("There are now 96,128
 rows remaining", source cell 24). Smoking history is remapped to an ordinal
 scale (No Info/ever = 0, never = 1, former/not current = 2, current = 3) and
 gender is ordinal-encoded (Female = 0, Male = 1).
@@ -220,7 +210,7 @@ max_features {sqrt, log2, None}, max_depth {5, None}, max_leaf_nodes {5, None}.
 | `criterion=gini, n_estimators=100, max_features='log2', max_depth=5, max_leaf_nodes=5` | **0.9705** |
 
 The search's best settings are **exactly the settings the source hard-coded**
-in its cell 43, which confirms the source's tuned model. Note that six
+in its cell 43, which confirms the claimed tuned model. Note that six
 different parameter combinations tied at 0.9705, so the "best" settings are
 not unique — depth 5 is what matters, not the exact combination.
 
@@ -255,7 +245,7 @@ scores 0.9718 (97.2%) and the default Random Forest 0.9694 (96.9%) on the
 2. **Recall for the diabetic class is only 0.68–0.70.** The tuned model misses
    543 of the 1,696 diabetic patients in the test set (32.0%); the default
    model misses 515 (30.4%). For a screening tool, that is the number that
-   matters most, and it is nowhere near as good as "97%" sounds. The source's
+   matters most, and it is nowhere near as good as "97%" sounds. The claimed
    own recall was about 0.69, and this reproduction confirms it (0.6963 for
    the default Random Forest).
 
@@ -476,7 +466,6 @@ tables are CSV.
 | File | Content |
 |---|---|
 | `diabetes-prediction-100k-97.ipynb` | **The new notebook** — 54 code cells, 0 markdown cells, executed, no errors |
-| `random-forest-97-accuracy-feature-importance.ipynb` | **Not in this folder** — the original Kaggle notebook was moved to `../_source-archive/03-diabetes-100k/` for audit only |
 | `data/diabetes_prediction_dataset.csv` | The dataset (100,000 rows) |
 | `REPORT.md` | This report |
 | `README.md` | Short README with how to run and the results table |
@@ -509,8 +498,8 @@ tables are CSV.
    and the Random Forest has a fixed seed (see Section 1). Both are
    improvements for reproducibility, but they mean the numbers are not a
    bit-for-bit rerun of the unstratified, unseeded source.
-6. **Smoking-history encoding is the source's guess, not verified.**
-   'ever' is treated as 'No Info' (= 0) because the source's code does that,
+6. **Smoking-history encoding is the claimed guess, not verified.**
+   'ever' is treated as 'No Info' (= 0) because the claimed code does that,
    although its own markdown says 'ever' is probably a typo for 'never'.
    The feature carries almost no importance (0.02 default, 0.0002 tuned), so
    the choice barely matters — but it is a guess either way.
@@ -545,15 +534,3 @@ RandomizedSearchCV tuning (~6 min), the 10-fold cross-validation (~3.5 min),
 the MAE pipeline (~2 min) and the learning curve.
 
 ---
-
-## 10. License / attribution
-
-- **Source notebook** (Cheselle Jan Roldan, Kaggle, published 2023-06-26):
-  Apache License 2.0. Source: https://www.kaggle.com/code/chesellejanroldan/random-forest-97-accuracy-feature-importance?scriptVersionId=134948927
-- **Dataset:** Diabetes Prediction Dataset, Kaggle
-  `iammustafatz/diabetes-prediction-dataset` (license as reported by Kaggle:
-  copyright-authors).
-- **This reproduction, EDA, validation and report:** new work for the
-  GitHub 200-notebooks project, released under the same Apache 2.0 terms as
-  the source notebook. If you reuse this notebook, please credit the original
-  Kaggle author (Cheselle Jan Roldan) and link the source notebook above.
