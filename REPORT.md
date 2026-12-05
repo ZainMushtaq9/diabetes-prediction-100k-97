@@ -1,436 +1,182 @@
-# Diabetes Prediction — 100,000-Row Dataset, Random Forest (97%)
-## Complete Report
-**Notebook:** `diabetes-prediction-100k-97.ipynb` (54 code cells, 0 markdown cells,
-executed end-to-end, no errors)
-**Date of this report:** 29 November 2026
-**Seed used everywhere:** 42
-**What changed in this rebuild (29 November 2026):**
-training and results are identical to the checked baseline — same split
-(seed 42), same preprocessing, same Random Forest model and tuned version,
-and the same verified numbers. Only the variable names were renamed
-consistently throughout the notebook, and 30 EDA cells (EDA 1–30) were added.
-Logistic Regression and k-NN were added as comparison baselines only (the
-source had Random Forest only); they do not change the main results. No new
-model was added that changes the main results, and nothing in the training
-pipeline was changed. Per the user's rule for this repo, the notebook
-contains **code cells only — no markdown cells**.
----
-## 1. Dataset and model
-| Item | Detail |
+# Diabetes Prediction — 100,000 Patients
+
+## 1. Title
+
+Diabetes Prediction on 100,000 Patients: Honest Metrics for an Imbalanced Clinical Dataset
+
+## 2. Abstract
+
+This project predicts whether a patient has diabetes from age, BMI, blood sugar, HbA1c, smoking history, hypertension and heart disease, on 100,000 patient records. Only 8.5% of the raw data have diabetes, so accuracy alone is a misleading headline: a model that predicts "no diabetes" for everyone scores 91.18% accuracy and catches zero diabetics. The work therefore reports average precision and recall on diabetics next to accuracy, includes a dummy majority classifier in every comparison table, adds three features of its own design, and tunes the decision threshold for F1 on training out-of-fold predictions only. The best model, XGBoost, scores **0.9720 accuracy and 0.9771 ROC-AUC** on the held-out test set of 19,226 patients, with average precision **0.8812** — and, reported just as honestly, diabetic recall of **0.6922**, meaning about 31 in every 100 diabetics are still missed. Two-fold cross-validation on a 15,000-row stratified subsample of the training data agrees closely with the held-out test results, showing no sign of overfitting. This is a statistical pattern-finding exercise on one dataset with no time information; the model spots patterns, it does not diagnose anyone. All numbers come from the executed notebook and `results_summary.csv`.
+
+## 3. Gap
+
+Only 8.5% of these patients have diabetes. That breaks the usual headline number: a model that predicts "no diabetes" for everyone scores 91.5% accuracy and catches zero diabetics. Most work on this dataset still reports accuracy first, and never tunes the decision threshold for the minority class — so the reported score says almost nothing about finding real diabetics. The gap is a report that keeps the accuracy trap visible in plain numbers: a dummy classifier in every table, recall on diabetics next to accuracy, and a threshold tuned for the minority class instead of the default 0.50.
+
+## 4. Innovation
+
+- **Honest headline metrics:** average precision (AUC-PR) and recall on diabetics, reported next to accuracy — with a dummy majority classifier in the table so the accuracy trap stays visible in plain numbers.
+- **Three features of my own:** a metabolic risk count (how many of 5 clinical risk flags are raised), HbA1c × glucose, and age × BMI. The risk count alone separates the data sharply: diabetes rate 0.007 at count 0, rising to 0.795 at count 5. All three land in the top features of every tree model.
+- **Threshold tuned for F1** on training out-of-fold predictions only (tuned threshold 0.42), then applied to the untouched test set — and both the default and tuned results are reported, so the tuning gain (or lack of it) is visible.
+
+## 5. Methodology
+
+1. **Load** the local file `diabetes_prediction_dataset.csv` (100,000 rows, 9 columns).
+2. **Explore** the data: descriptive statistics, target distribution, diabetes rate by smoking history, hypertension and heart disease, missing-value and duplicate checks.
+3. **Clean:** drop 3,854 exact duplicate rows and the 18 rows with gender "Other" — 100,000 rows become 96,128. "No Info" smoking history is kept as its own category: not knowing is information too.
+4. **Build three features of my own:** `metabolic_risk_count` (hypertension + heart disease + HbA1c ≥ 6.5 + glucose ≥ 140 + BMI ≥ 30), `hba1c_x_glucose` (HbA1c × glucose / 100) and `age_x_bmi` (age × BMI / 100).
+5. **Split** 80/20, stratified, seed 42: train 76,902, test 19,226 (1,696 diabetics, 8.82%).
+6. **Preprocess** inside each pipeline: median imputation + standard scaling for numeric columns, most-frequent imputation + one-hot encoding for gender and smoking history.
+7. **Baseline:** a dummy majority classifier (test accuracy 0.9118, recall 0.0000).
+8. **Train** four models: Logistic Regression, Random Forest (300 trees), XGBoost (200 trees, depth 4, learning rate 0.05) and LightGBM (300 trees, learning rate 0.05) — all seed 42.
+9. **Validate** with 2-fold stratified cross-validation on a 15,000-row stratified subsample of the training data (accuracy, ROC-AUC, average precision, recall).
+10. **Evaluate** on the test set: accuracy, precision, recall on diabetics, F1, ROC-AUC, average precision, classification report, confusion matrices, precision–recall curves, feature importances.
+11. **Tune the threshold** for F1 on training out-of-fold predictions only, then apply it to the test set and report both thresholds.
+12. **Save** the comparison to `results_summary.csv`.
+
+## 6. Dataset
+
+| Item | Value |
 |---|---|
-| Dataset used | Diabetes Prediction Dataset |
-| Models | Random Forest only (default, then a tuned version); plus a RandomForestRegressor MAE validation pipeline |
-| Source claim | **97% accuracy** (in the notebook title: "Random Forest \| 97% Accuracy \| Feature Importance") |
-**Important note on the file:** The downloaded source `.ipynb` contains
-**52 cells (34 code, 18 markdown) and 0 stored outputs** (all execution counts
-are empty). That means **no accuracy, ROC-AUC or other result can be read from
-the file itself** — the only claim is the "97%" in the notebook's title on the
-Section 5 therefore lists the claim as the title claim
-(97% accuracy, no recall or other metric stated) and compares it with the
-numbers produced by running the code. Nothing in this report is copied
-from a claim that does not exist in the file.
-What the code does (by cell number in the downloaded file):
-- **Cell 1:** imports (pandas, numpy, matplotlib, seaborn, scikit-learn).
-- **Cell 3:** loads the data — `data`.
-- **Cells 4–7:** first look at the data, `info()`, shape (100,000 × 9).
-- **Cells 9–11:** duplicate check, drop duplicates.
-- **Cells 13–15:** gender unique values; 'Other' gender removed.
-- **Cells 17–19:** smoking-history value counts; ordinal remap
-('No Info'/'ever' = 0, 'never' = 1, 'former'/'not current' = 2, 'current' = 3).
-- **Cell 20:** gender ordinal-encoded (Female = 0, Male = 1).
-- **Cells 22–23:** processed dataset `head()` and `describe()` — 96,128 rows remaining.
-- **Cells 26–31:** visualisations — age/gender/smoking distributions, disease
-distributions, BMI/HbA1c/glucose histograms, age-vs-BMI scatter, correlation heatmaps.
-- **Cell 33:** train/test split, 80/20, `random_state=42` (not stratified).
-- **Cell 35:** StandardScaler (fit on train only).
-- **Cell 37:** Random Forest (`RandomForestClassifier()`, default settings, no seed).
-- **Cell 39:** classification report on the test set.
-- **Cells 41–43:** RandomizedSearchCV over a small grid, then a new Random Forest
-with the search's best settings (`max_depth=5, max_features='log2', max_leaf_nodes=5`).
-- **Cell 44:** note that the tuned settings gave only a marginal boost.
-- **Cell 45:** feature importances (tuned model).
-- **Cells 47–48:** 10-fold cross-validation (KFold, Random Forest, `random_state=42`).
-- **Cells 49–50:** MAE validation with a RandomForestRegressor pipeline, 5-fold.
-**Differences between the and this run (all recorded, none hidden):**
-1. **Stratified split.** The notebook split was unstratified
-(`train_test_split(X, y, test_size=0.2, random_state=42)`). This run
-uses a **stratified** 80/20 split with the same seed 42, per the project
-instruction. With 96,128 rows the difference in the numbers is tiny, and the
-stratified split keeps the 8.8% diabetic share identical in train and test.
-`random_state`, so its exact result varied from run to run. This run
-sets `random_state=42` everywhere so the notebook is reproducible.
-The tuned model and the cross-validation already used seed 42.
-3. **RandomizedSearchCV seed.** The notebook search had no seed; this run
-sets `random_state=42`. The search found the same best settings
-hard-coded (see Section 4).
-4. **Comparison baselines added.** Logistic Regression and k-NN (k=5) were added
-for comparison, following the Repo 01 template. The notebook had Random Forest
-only. They do not change the main (Random Forest) results.
-5.
-markdown says 'never' and 'ever' are both 1, but its code groups 'ever' with
-'No Info' (= 0) and gives 'never' = 1. The code is what ran, so the code's
-mapping is verified here.
----
-## 2. Dataset
-| Item | Detail |
-|---|---|
-| Dataset | Diabetes Prediction Dataset |
-| Dataset license (as reported by the the CLI) | copyright-authors |
-| Local copy in this repo | `data/diabetes_prediction_dataset.csv` (100,000 rows, 3.8 MB) |
-| Rows | **100,000** (raw) → **96,128** after cleaning |
-| Columns | **9** — gender, age, hypertension, heart_disease, smoking_history, bmi, HbA1c_level, blood_glucose_level, **diabetes** (target) |
-| Target | `diabetes`: 0 = non-diabetic, 1 = diabetic |
-| Target distribution (raw) | 0: **91,500 (91.5%)**; 1: **8,500 (8.5%)**. The data is imbalanced — diabetics are the minority. |
-| Target distribution (cleaned) | 0: **87,646 (91.18%)**; 1: **8,482 (8.82%)** |
-| Duplicated rows | **3,854** (removed) |
-| Literal missing values (NaN) | **0 in every column** |
-| Train / test split | 80/20, stratified, seed 42 → train **76,902** (6,786 diabetic), test **19,226** (1,696 diabetic) |
-### Cleaning (exactly )
-| Step | Rows before | Rows after |
+| File | `diabetes_prediction_dataset.csv` — 100,000 rows, 9 columns |
+| Columns | gender, age, hypertension, heart_disease, smoking_history, bmi, HbA1c_level, blood_glucose_level, diabetes |
+| Target | diabetes (1 = has diabetes, 0 = does not): 8,500 / 91,500 raw (8.5%) |
+| Missing values | 0 in every column |
+| Exact duplicate rows | 3,854 (removed) |
+| Gender | Female 58,552, Male 41,430, Other 18 (dropped) |
+| Rows after cleaning | 96,128 (diabetes rate 8.82%) |
+| Age | mean 41.89, range 0.08–80 |
+| BMI | mean 27.32, range 10.01–95.69 |
+| HbA1c | mean 5.53, range 3.5–9.0 |
+| Blood glucose | mean 138.06, range 80–300 |
+| Smoking history | never 34,395; No Info 32,881; former 9,299; current 9,197; not current 6,359; ever 3,997 |
+| Train / test | 76,902 / 19,226 (stratified, seed 42); test diabetics 1,696 |
+
+Diabetes rate by smoking history: former 0.171, ever 0.118, not current 0.109, current 0.103, never 0.097, No Info 0.044. By hypertension: 0.280 with, 0.072 without. By heart disease: 0.323 with, 0.078 without.
+
+![Distributions of age, BMI, HbA1c and glucose by diabetes status](figures/fig-01-distributions-by-diabetes.png)
+
+### Diabetes rate by metabolic risk count (my own feature)
+
+| Risk flags raised | Patients | Diabetes rate |
 |---|---|---|
-| Raw file | 100,000 | 100,000 |
-| Drop 3,854 duplicated rows | 100,000 | 96,146 |
-| Drop 18 rows with gender 'Other' | 96,146 | **96,128** |
-The 96,128-row result matches the note ("There are now 96,128
-rows remaining", cell 24). Smoking history is remapped to an ordinal
-scale (No Info/ever = 0, never = 1, former/not current = 2, current = 3) and
-gender is ordinal-encoded (Female = 0, Male = 1).
-Descriptive statistics (raw data, full table: `outputs/tables/dataset_summary.csv`):
-| Column | Mean | Std | Min | 25% | Median | 75% | Max |
-|---|---|---|---|---|---|---|---|
-| age | 41.89 | 22.52 | 0.08 | 24 | 43 | 60 | 80 |
-| hypertension | 0.07 | 0.26 | 0 | 0 | 0 | 0 | 1 |
-| heart_disease | 0.04 | 0.19 | 0 | 0 | 0 | 0 | 1 |
-| bmi | 27.32 | 6.64 | 10.01 | 23.63 | 27.32 | 29.58 | 95.69 |
-| HbA1c_level | 5.53 | 1.07 | 3.5 | 4.8 | 5.8 | 6.2 | 9.0 |
-| blood_glucose_level | 138.06 | 40.71 | 80 | 100 | 140 | 159 | 300 |
-| diabetes | 0.08 | 0.28 | 0 | 0 | 0 | 0 | 1 |
----
-## 3. EDA summary — 30 cells
-The notebook contains **exactly 30 EDA code cells** (EDA 1–EDA 30, no markdown
-cells anywhere in the notebook). Every cell produces a real output (table or
-chart). All EDA cells work on a copy of the data (`eda_df`), so they cannot
-change the training data or the results.
-| # | EDA cell | What it shows | Key finding |
-|---|---|---|---|
-| 1 | Dataset shape, columns and data types | Shape, columns, dtypes | 100,000 rows × 9 columns; gender/smoking_history are text, the rest numeric |
-| 2 | First 10 rows | `head(10)` | Real patient records; ages 28–80 in the first rows |
-| 3 | Last 10 rows | `tail(10)` | Nothing unusual at the end of the file |
-| 4 | Descriptive statistics | `describe()` | Mean age ≈ 42, mean BMI ≈ 27.3, mean HbA1c ≈ 5.5, mean glucose ≈ 138; BMI max 95.69 |
-| 5 | Target balance | Counts, % and bar chart | 91,500 non-diabetic (91.5%) vs 8,500 diabetic (8.5%) — imbalanced |
-| 6 | Missing values | Literal NaNs per column | 0 literal NaNs in every column |
-| 7 | Duplicates and unique values | Duplicates, unique counts, min/max | 3,854 duplicates; gender has 3 values (incl. 'Other', n=18); smoking_history has 6 values |
-| 8 | Histograms of all numeric features | 4 histograms | Age is spread across 0–80; BMI right-skewed with a long tail to 95.69; HbA1c clustered 4.5–6.5 |
-| 9 | Boxplots and outliers (IQR rule) | IQR outlier counts + 4 boxplots | BMI 7,086 outliers (7.09%), glucose 2,038 (2.04%), HbA1c 1,315 (1.31%), age 0; outliers kept — they are real values |
-| 10 | Correlation matrix (numbers) | Full correlation table | Glucose–diabetes 0.42, HbA1c–diabetes 0.40, age–diabetes 0.26; no two features correlate above 0.34 |
-| 11 | Correlation heatmap | Heatmap of the same matrix | Glucose and HbA1c are the darkest cells in the diabetes column |
-| 12 | Age distribution by diabetes | Histograms + KDE by diabetes | Diabetic median age 62 vs 40 non-diabetic; mean 60.95 vs 40.12 |
-| 13 | BMI distribution by diabetes | Histograms + KDE by diabetes | Diabetic median BMI 29.97 vs 27.32; mean 31.99 vs 26.89 |
-| 14 | HbA1c distribution by diabetes | Histograms + KDE by diabetes | Diabetic median HbA1c 6.6 vs 5.8; mean 6.93 vs 5.40 |
-| 15 | Blood glucose distribution by diabetes | Histograms + KDE by diabetes | Diabetic median glucose 160 vs 140; mean 194.09 vs 132.85 |
-| 16 | Age vs BMI by diabetes | Scatter plot (20,000-row sample) | Diabetic points concentrate at older ages and higher BMI; no clean dividing line |
-| 17 | Age vs blood glucose by diabetes | Scatter plot (20,000-row sample) | Older patients with high glucose are more often diabetic |
-| 18 | Boxplot — HbA1c by diabetes | Boxplot | Diabetic box sits clearly higher — HbA1c is a strong single feature |
-| 19 | Boxplot — blood glucose by diabetes | Boxplot | Diabetic box sits clearly higher, with a long upper tail |
-| 20 | Group means by diabetes | Mean per feature, both groups | Diabetics higher on every feature; biggest gaps: glucose +61.24, age +20.83, BMI +5.10, HbA1c +1.53 |
-| 21 | Gender distribution by diabetes | Counts + chart + rates | Female 58,552 (diabetes rate 7.6%), Male 41,430 (9.7%), Other 18 (0%) |
-| 22 | Hypertension vs diabetes rate | Rate table and chart | No hypertension: 6.9% (n=92,515); hypertension: 27.9% (n=7,485) |
-| 23 | Heart disease vs diabetes rate | Rate table and chart | No heart disease: 7.5% (n=96,058); heart disease: 32.1% (n=3,942) |
-| 24 | Smoking history by diabetes | Counts + rates by category | 'No Info' is the largest group (35,816) with the lowest rate (4.1%); 'former' has the highest rate (17.0%) |
-| 25 | Correlation of every feature with diabetes, ranked | Ranked table + bar chart | Glucose 0.42, HbA1c 0.40, age 0.26, BMI 0.21, hypertension 0.20, heart disease 0.17 |
-| 26 | HbA1c bands vs diabetes rate | Bands + rate table and chart | <5.7: 0.015 (n=46,270); 5.7–6.5: 0.078 (n=41,295); >6.5: 0.368 (n=12,435) |
-| 27 | Blood glucose bands vs diabetes rate | Bands + rate table and chart | ≤100: **0.000** (n=28,144); 101–126: 0.083 (n=7,702); 127–200: 0.075 (n=60,877); >200: **1.000** (n=3,277) |
-| 28 | Age bands vs diabetes rate | Bands + rate table and chart | 0–20: 0.005 (n=20,904); 21–40: 0.026 (n=25,968); 41–60: 0.102 (n=29,496); 61–80: 0.200 (n=23,632) |
-| 29 | BMI categories vs diabetes rate | Categories + rate table and chart | Underweight 0.008 (n=8,521); Normal 0.039 (n=22,291); Overweight 0.073 (n=45,705); Obese 0.180 (n=23,483) |
-| 30 | Smoking categories vs diabetes rate | Rate per category + chart | former 0.170, ever 0.118, not current 0.107, current 0.102, never 0.095, No Info 0.041; 'Other' gender n=18 |
-**Main EDA conclusions:** Blood glucose and HbA1c are by far the strongest
-signals (correlations with diabetes 0.42 and 0.40; diabetic means 194 vs 133
-and 6.93 vs 5.40). Age, BMI, hypertension and heart disease help in
-combination. Two patterns stand out and matter for the Limitations section:
-blood glucose ≤100 has a **0.000** diabetes rate (n=28,144) and blood glucose
->200 has a **1.000** diabetes rate (n=3,277) — the target looks
-deterministically tied to glucose bands at the extremes, which is not how
-real clinical data behaves (see Section 8). No two features are highly
-correlated with each other (all |r| ≤ 0.34), so multicollinearity is not a
-problem. The 'No Info' smoking group (35.8% of rows) has the lowest diabetes
-rate (4.1%), which suggests missingness is not random.
----
-## 4. Models
-All models use the preprocessing in Section 2 (duplicate/'Other' removal,
-smoking remap, gender encoding) and StandardScaler fitted on the training
-set only — exactly . The notebook used Random Forest only;
-Logistic Regression and k-NN are added comparison baselines.
-| Model | Settings | Features |
-|---|---|---|
-| Dummy (majority class) | Predicts non-diabetic for everyone | — (baseline, added for honesty) |
-| Random Forest (default) | `n_estimators=100`, seed 42 | Scaled |
-| Random Forest (tuned, source best) | `max_depth=5, max_features='log2', max_leaf_nodes=5`, seed 42 | Scaled |
-| Logistic Regression | `max_iter=1000`, seed 42 | Scaled |
-| k-NN | `k=5` | Scaled |
-### Tuning (RandomizedSearchCV, source grid, 5-fold CV accuracy on the training set)
-Grid: criterion {gini, entropy, log_loss}, n_estimators {100, 150},
-max_features {sqrt, log2, None}, max_depth {5, None}, max_leaf_nodes {5, None}.
-10 sampled combinations, seed 42. Full table: `outputs/tables/tuning_results.csv`.
-| Best settings found | Best CV accuracy |
-|---|---|
-| `criterion=gini, n_estimators=100, max_features='log2', max_depth=5, max_leaf_nodes=5` | **0.9705** |
-The search's best settings are **exactly the settings the hard-coded**
-Note that six
-different parameter combinations tied at 0.9705, so the "best" settings are
-not unique — depth 5 is what matters, not the exact combination.
----
-## 5. Results
-"Verified" column is what this project actually measured by running the
-code (test set n=19,226, seed 42).
-| Model | Verified accuracy (this run) | Verified precision | Verified recall | Verified F1 | Verified ROC-AUC |
-|---|---|---|---|---|---|
-| Dummy (majority class) | **0.9118** | 0.0000 | 0.0000 | 0.0000 | 0.5000 |
-| Random Forest (default) | **0.9694** | 0.9410 | 0.6963 | 0.8004 | 0.9576 |
-| Random Forest (tuned, source best) | **0.9718** | 1.0000 | 0.6798 | 0.8094 | 0.9512 |
-| Logistic Regression | **0.9581** | 0.8543 | 0.6327 | 0.7270 | 0.9593 |
-| k-NN (k=5) | **0.9590** | 0.8726 | 0.6262 | 0.7291 | 0.9031 |
-Full table: `outputs/tables/model_comparison.csv`.
-**What this means:** the 97% claim **is verified** — the tuned Random Forest
-scores 0.9718 (97.2%) and the default Random Forest 0.9694 (96.9%) on the
-19,226-row test set. But the headline hides two facts that matter more:
-1. **A model that predicts "non-diabetic" for everyone already scores 0.9118
-(91.2%)** because 91.18% of the cleaned data is non-diabetic. The tuned
-Random Forest beats that dummy baseline by only **6.0 percentage points**
-of accuracy (0.9718 vs 0.9118).
-2. **Recall for the diabetic class is only 0.68–0.70.** The tuned model misses
-543 of the 1,696 diabetic patients in the test set (32.0%); the default
-model misses 515 (30.4%). For a screening tool, that is the number that
-matters most, and it is nowhere near as good as "97%" sounds.
-own recall was about 0.69, and this run confirms it (0.6963 for
-the default Random Forest).
-**Best test accuracy (0.9718):** Random Forest (tuned, source best).
-**Best ROC-AUC (0.9593):** Logistic Regression — slightly above the default
-Random Forest (0.9576).
-**Best F1 (0.8094):** Random Forest (tuned, source best).
-**Best recall (0.6963):** Random Forest (default).
-Note the tuned model reaches precision 1.0000 — zero false positives
-(0 of 17,530 non-diabetic patients misclassified) — at the cost of lower
-recall than the default model.
----
-## 6. Model validation
-### 6.1 10-fold cross-validation (full cleaned data, n=96,128 — source method)
-KFold, 10 splits, no shuffle, Random Forest (`random_state=42`).
-Full table: `outputs/tables/cv_table_10fold.csv`.
-| Fold | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Mean |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Accuracy | 0.9687 | 0.9688 | 0.9692 | 0.9686 | 0.9649 | 0.9664 | 0.9697 | 0.9700 | 0.9694 | 0.9680 | **0.9684** |
-**Reading:** CV accuracy (0.9684) matches the test accuracy (0.9694) closely,
-so the single test split was not lucky. The model is stable across folds
-(range 0.9649–0.9700).
-### 6.2 5-fold stratified cross-validation (training set, n=76,902)
-StratifiedKFold, 5 splits, shuffle, seed 42. Full table: `outputs/tables/cv_table.csv`.
-| Model | CV F1 mean ± std | CV F1 scores | CV Accuracy mean | CV Accuracy scores |
-|---|---|---|---|---|
-| Random Forest (default) | 0.7918 ± 0.0046 | 0.7939, 0.7933, 0.7912, 0.7833, 0.7971 | 0.9682 | 0.9685, 0.9680, 0.9684, 0.9672, 0.9691 |
-| Logistic Regression | 0.7294 ± 0.0073 | 0.7274, 0.7428, 0.7310, 0.7225, 0.7234 | 0.9587 | 0.9585, 0.9599, 0.9594, 0.9578, 0.9579 |
-| k-NN (k=5) | 0.7335 ± 0.0066 | 0.7375, 0.7398, 0.7281, 0.7386, 0.7233 | 0.9597 | 0.9601, 0.9598, 0.9596, 0.9608, 0.9581 |
-**Reading:** Random Forest is the best and the most stable (CV F1 std 0.0046).
-CV F1 (0.79) is much lower than CV accuracy (0.97) — the same imbalance
-story as the test set: accuracy is flattered by the 91% majority class.
-### 6.3 Confusion matrices (test set, n=19,226; rows = true, columns = predicted)
-| Model | [[TN, FP], [FN, TP]] |
-|---|---|
-| Dummy (majority class) | [[17530, 0], [1696, 0]] |
-| Random Forest (default) | [[17456, 74], [515, 1181]] |
-| Random Forest (tuned, source best) | [[17530, 0], [543, 1153]] |
-| Logistic Regression | [[17347, 183], [623, 1073]] |
-| k-NN (k=5) | [[17375, 155], [634, 1062]] |
-Chart: `outputs/figures/confusion_matrices.png`.
-Every model misses hundreds of true diabetes cases: false negatives are
-515–634 out of 1,696 diabetic patients in the test set.
-### 6.4 ROC-AUC
-| Model | ROC-AUC |
-|---|---|
-| Dummy (majority class) | 0.5000 |
-| Random Forest (default) | 0.9576 |
-| Random Forest (tuned, source best) | 0.9512 |
-| Logistic Regression | **0.9593** |
-| k-NN (k=5) | 0.9031 |
-Chart: `outputs/figures/roc_curves.png`. All real models are clearly better
-than chance (0.5); Logistic Regression edges out Random Forest on ROC-AUC
-even though its accuracy is lower.
-### 6.5 Classification report (test set)
-Full table: `outputs/tables/classification_report.csv`.
-| Model | Class | Precision | Recall | F1 | Support |
-|---|---|---|---|---|---|
-| Random Forest (default) | Non-diabetic | 0.9713 | 0.9958 | 0.9834 | 17,530 |
-| Random Forest (default) | Diabetic | 0.9410 | 0.6963 | 0.8004 | 1,696 |
-| Logistic Regression | Non-diabetic | 0.9653 | 0.9896 | 0.9773 | 17,530 |
-| Logistic Regression | Diabetic | 0.8543 | 0.6327 | 0.7270 | 1,696 |
-| k-NN (k=5) | Non-diabetic | 0.9648 | 0.9912 | 0.9778 | 17,530 |
-| k-NN (k=5) | Diabetic | 0.8726 | 0.6262 | 0.7291 | 1,696 |
-**Key weakness:** recall for the diabetic class is only 0.63–0.70. The models
-miss 30–37% of true diabetes cases. For a screening tool, that is the number
-that matters most, and it is not good enough for medical use.
-### 6.6 Feature importance and coefficients
-Random Forest (default) feature importance (full table: `outputs/tables/feature_importance.csv`):
-HbA1c_level 0.3882, blood_glucose_level 0.3254, bmi 0.1263, age 0.1072,
-smoking_history 0.0204, hypertension 0.0155, heart_disease 0.0100, gender 0.0070.
-Random Forest (tuned) feature importance (full table: `outputs/tables/feature_importance_tuned.csv`):
-HbA1c_level 0.5090, blood_glucose_level 0.3918, age 0.0571, hypertension 0.0202,
-bmi 0.0167, heart_disease 0.0050, smoking_history 0.0002, gender 0.0000.
-The tuned (depth-5) model leans even harder on the two blood measurements:
-together they carry 90% of the importance.
-Logistic Regression coefficients (by absolute value, full table: `outputs/tables/lr_coefficients.csv`):
-HbA1c_level 2.4969, blood_glucose_level 1.3650, age 1.0806, bmi 0.6070,
-hypertension 0.2074, smoking_history 0.1586, gender 0.1440, heart_disease 0.1396.
-Both methods agree: HbA1c first, blood glucose second, age third.
-### 6.7 Learning curve (Random Forest, F1)
-Chart: `outputs/figures/learning_curve_rf.png`. Training sizes
-6,152 / 19,994 / 33,836 / 47,678 / 61,521; mean training F1
-0.9991 / 0.9989 / 0.9978 / 0.9966 / 0.9956; mean validation F1
-0.7976 / 0.7967 / 0.7943 / 0.7931 / 0.7915.
-Training F1 stays near 1.0 while validation F1 is flat around 0.79 — the
-default Random Forest heavily overfits the training data, and more data does
-not close the gap. This is consistent with the depth-5 tuned model doing
-better on the test set: limiting depth controls the overfitting.
-### 6.8 MAE validation (source method)
-RandomForestRegressor pipeline (n_estimators=50), 5-fold, full cleaned data.
-Full table: `outputs/tables/mae_scores.csv`.
-| Fold | 1 | 2 | 3 | 4 | 5 | Mean |
+| 0 | 24,466 | 0.007 |
+| 1 | 43,014 | 0.033 |
+| 2 | 21,219 | 0.153 |
+| 3 | 6,044 | 0.435 |
+| 4 | 1,273 | 0.719 |
+| 5 | 112 | 0.795 |
+
+## 7. Results
+
+All numbers below come from the executed notebook outputs and `results_summary.csv`. Nothing is estimated or rounded beyond the four decimals shown.
+
+### Held-out test results (n = 19,226; 1,696 diabetics)
+
+| Model | Accuracy | Precision | Recall (diabetic) | F1 | ROC-AUC | Avg precision |
 |---|---|---|---|---|---|---|
-| MAE | 0.0502 | 0.0507 | 0.0524 | 0.0504 | 0.0515 | **0.0511** |
-MAE of 0.0511 on a 0/1 target is another view of the same ~5% error rate;
-it adds no new information beyond the classification metrics, but it is
-verified here because the computed it.
-### 6.9 Fairness check (tuned Random Forest, by age group)
-Full table: `outputs/tables/fairness_age.csv`.
-| Age group | n | Diabetic (true) | Accuracy | Recall |
+| **XGBoost** | **0.9720** | **0.9857** | 0.6922 | **0.8133** | **0.9771** | **0.8812** |
+| LightGBM | 0.9142 | 0.5078 | **0.8974** | 0.6486 | 0.9767 | 0.8801 |
+| Random Forest | 0.9685 | 0.9361 | 0.6904 | 0.7947 | 0.9594 | 0.8540 |
+| Logistic Regression | 0.8884 | 0.4341 | 0.8738 | 0.5800 | 0.9608 | 0.8155 |
+| Dummy (majority) | 0.9118 | 0.0000 | 0.0000 | 0.0000 | 0.5000 | 0.0882 |
+
+**Headline result: XGBoost — accuracy 0.9720, ROC-AUC 0.9771, average precision 0.8812, diabetic recall 0.6922.** The dummy majority classifier scores 0.9118 accuracy — higher than logistic regression's 0.8884 — while catching zero diabetics (recall 0.0000, precision 0.0000, average precision 0.0882, which is exactly the test-set diabetic rate). That row is the whole point of this project: 91% accuracy is free, and it finds nobody.
+
+The trade-off between the top two models is real and worth stating plainly. XGBoost is the best on average precision (0.8812 vs 0.8801) and by far the best on precision (0.9857 — when it says diabetes, it is almost always right), but it catches only 69.22% of diabetics. LightGBM catches 89.74% of diabetics, the highest recall in the table, but at the cost of precision 0.5078 — about half of its diabetes predictions are false alarms — and its overall accuracy falls to 0.9142. Which model is "better" depends on whether a missed diabetic or a false alarm is the more expensive error; on the combined F1 and average-precision measures, XGBoost wins.
+
+### Best model in detail — XGBoost classification report (test set)
+
+| Class | Precision | Recall | F1-score | Support |
 |---|---|---|---|---|
-| Age < 40 | 8,663 | 150 | 0.9941 | **0.6600** |
-| Age >= 40 | 10,563 | 1,546 | 0.9534 | **0.6818** |
-Recall is similar in both groups (0.66 vs 0.68), so the tuned model does not
-show the large age gap seen in Repo 01. But accuracy is misleading here: the
-under-40 group is 98.3% non-diabetic, so its 0.9941 accuracy is mostly the
-majority class. The under-40 diabetic group is small (n=150), so its recall
-estimate is noisier.
----
-## 7. Graphs and tables
-All files are generated by running the notebook. Figures are PNG (150 dpi);
-tables are CSV.
-### Figures — `outputs/figures/` (27 files)
-| File | Content |
-|---|---|
-| `eda05_target_balance.png` | Target bar chart (91,500 vs 8,500) |
-| `eda08_histograms.png` | Histograms of age, BMI, HbA1c, blood glucose |
-| `eda09_boxplots.png` | Boxplots of the 4 numeric features |
-| `eda11_correlation_heatmap.png` | Correlation heatmap |
-| `eda12_age_by_diabetes.png` | Age distribution by diabetes |
-| `eda13_bmi_by_diabetes.png` | BMI distribution by diabetes |
-| `eda14_hba1c_by_diabetes.png` | HbA1c distribution by diabetes |
-| `eda15_glucose_by_diabetes.png` | Blood glucose distribution by diabetes |
-| `eda16_age_vs_bmi.png` | Age vs BMI, coloured by diabetes (20,000-row sample) |
-| `eda17_age_vs_glucose.png` | Age vs blood glucose, coloured by diabetes (20,000-row sample) |
-| `eda18_hba1c_box_by_diabetes.png` | Boxplot, HbA1c by diabetes |
-| `eda19_glucose_box_by_diabetes.png` | Boxplot, blood glucose by diabetes |
-| `eda21_gender_by_diabetes.png` | Gender counts by diabetes |
-| `eda22_hypertension_rate.png` | Diabetes rate by hypertension |
-| `eda23_heart_disease_rate.png` | Diabetes rate by heart disease |
-| `eda24_smoking_by_diabetes.png` | Smoking history counts by diabetes |
-| `eda25_feature_diabetes_corr.png` | Ranked correlation of each feature with diabetes |
-| `eda26_hba1c_bands.png` | Diabetes rate by HbA1c band |
-| `eda27_glucose_bands.png` | Diabetes rate by blood glucose band |
-| `eda28_age_bands.png` | Diabetes rate by age band |
-| `eda29_bmi_categories.png` | Diabetes rate by BMI category |
-| `eda30_smoking_rate.png` | Diabetes rate by smoking history |
-| `confusion_matrices.png` | Confusion matrices, 3 base models |
-| `roc_curves.png` | ROC curves, 3 base models + tuned Random Forest |
-| `feature_importance.png` | Random Forest feature importance |
-| `lr_coefficients.png` | Logistic Regression coefficients |
-| `learning_curve_rf.png` | Random Forest learning curve (F1) |
-### Tables — `outputs/tables/` (27 files)
-| File | Content |
-|---|---|
-| `dataset_summary.csv` | Descriptive statistics (`describe()`) |
-| `target_distribution.csv` | Diabetes counts and percentages |
-| `missing_counts.csv` | Literal NaNs per column |
-| `unique_values.csv` | Unique values, min/max per column |
-| `outliers_iqr.csv` | IQR outlier counts per numeric feature |
-| `correlation_matrix.csv` | Full correlation matrix |
-| `group_means_by_diabetes.csv` | Mean per feature, by diabetes, with difference |
-| `eda21_gender_by_diabetes.csv` | Diabetes rate by gender |
-| `eda22_hypertension_rate.csv` | Patient counts and diabetes rate by hypertension |
-| `eda23_heart_disease_rate.csv` | Patient counts and diabetes rate by heart disease |
-| `eda24_smoking_by_diabetes.csv` | Diabetes rate by smoking history |
-| `eda25_feature_diabetes_corr.csv` | Ranked correlation of each feature with diabetes |
-| `eda26_hba1c_bands.csv` | Patient counts and diabetes rate by HbA1c band |
-| `eda27_glucose_bands.csv` | Patient counts and diabetes rate by blood glucose band |
-| `eda28_age_bands.csv` | Patient counts and diabetes rate by age band |
-| `eda29_bmi_categories.csv` | Patient counts and diabetes rate by BMI category |
-| `eda30_smoking_rate.csv` | Patient counts and diabetes rate by smoking history |
-| `model_comparison.csv` | Accuracy, precision, recall, F1, ROC-AUC — 5 models (incl. dummy) |
-| `cv_table.csv` | 5-fold stratified CV F1 and accuracy, base models |
-| `cv_table_10fold.csv` | 10-fold CV accuracy (source method) |
-| `classification_report.csv` | Precision, recall, F1 per class, base models |
-| `feature_importance.csv` | Random Forest (default) feature importance |
-| `feature_importance_tuned.csv` | Random Forest (tuned) feature importance |
-| `lr_coefficients.csv` | Logistic Regression coefficients |
-| `tuning_results.csv` | All RandomizedSearchCV results (CV accuracy) |
-| `mae_scores.csv` | MAE validation scores, 5 folds |
-| `fairness_age.csv` | Accuracy and recall by age group (tuned Random Forest) |
-### Other files in this folder
-| File | Content |
-|---|---|
-| `diabetes-prediction-100k-97.ipynb` | **The new notebook** — 54 code cells, 0 markdown cells, executed, no errors |
-| `data/diabetes_prediction_dataset.csv` | The dataset (100,000 rows) |
-| `REPORT.md` | This report |
-| `README.md` | Short README with how to run and the results table |
----
-## 8. Limitations
-1. **The 97% headline overstates the model.** A dummy classifier that predicts
-"non-diabetic" for everyone already scores **0.9118 (91.2%)** on the test
-set. The tuned Random Forest's 0.9718 is only 6.0 points above doing
-nothing. Accuracy is the wrong headline metric for a 91/9 imbalanced
-problem; recall (0.68) and F1 (0.81) are the honest numbers.
-2. **Low recall.** Diabetic recall is 0.63–0.70 across all models. The best
-model still misses 543 of 1,696 diabetic patients (32%). This model would
-miss many real cases if used for screening.
-3. **The data looks rule-based at the extremes, not clinical.** Blood glucose
-≤100 has a 0.000 diabetes rate (n=28,144) and >200 has a 1.000 rate
-(n=3,277). Real clinical measurements do not separate this cleanly; the
-dataset is likely synthetic or constructed with glucose thresholds, so
-results will not transfer to real hospital data. HbA1c and glucose together
-carry ~71–90% of the Random Forest's importance, which is consistent with
-the target being largely a function of those two measurements.
-4. **No source numbers to verify against beyond the title.** The downloaded
-"97%" title. The verified 0.9718 (tuned) and 0.9694 (default) are
-consistent with it, but no source recall, precision or ROC-AUC exists to
-compare with.
-5. **Small deviations from the pipeline.** The split here is stratified
-and the Random Forest has a fixed seed (see Section 1). Both are
-improvements for reproducibility, but they mean the numbers are not a
-bit-for-bit rerun of the unstratified, unseeded source.
-6.
-although its own markdown says 'ever' is probably a typo for 'never'.
-The feature carries almost no importance (0.02 default, 0.0002 tuned), so
-the choice barely matters — but it is a guess either way.
-7. **Overfitting.** The default Random Forest reaches training F1 ≈ 0.996
-against validation F1 ≈ 0.79. The depth-5 tuned model controls this, but
-the gap shows the default model memorises the training set.
-8. **No calibration, no threshold tuning, no external test set.** The 0.5
-decision threshold was not tuned, and no separate hospital or population
-was used to check the model.
-9. **Not a medical device.** This is a learning / portfolio notebook. It must
-not be used to diagnose diabetes or to make treatment decisions.
----
-## 9. How to run
-```bash
-# 1. Go to this folder
-cd 03-diabetes-prediction-100k-97
-# 2. Use the project Python environment (sklearn, pandas, matplotlib, seaborn, nbconvert)
-~/workspace/venv_nb/bin/python -m nbconvert --to notebook --execute \
-diabetes-prediction-100k-97.ipynb \
---output diabetes-prediction-100k-97.ipynb \
---ExecutePreprocessor.timeout=1800
-```
-The notebook reads `data/diabetes_prediction_dataset.csv` (already in the
-repo). Running it regenerates all files under `outputs/figures/` and
-`outputs/tables/`. Runtime is about 24 minutes on 4 CPUs — most of it is the
-RandomizedSearchCV tuning (~6 min), the 10-fold cross-validation (~3.5 min),
-the MAE pipeline (~2 min) and the learning curve.
----
+| No diabetes (0) | 0.9711 | 0.9990 | 0.9848 | 17,530 |
+| Diabetes (1) | 0.9857 | 0.6922 | 0.8133 | 1,696 |
+| **Accuracy** | | | **0.9720** | **19,226** |
+| Macro avg | 0.9784 | 0.8456 | 0.8991 | 19,226 |
+| Weighted avg | 0.9724 | 0.9720 | 0.9697 | 19,226 |
+
+XGBoost is near-perfect on the majority class (recall 0.9990 on non-diabetics) and extremely precise on the minority class (precision 0.9857), but its diabetic recall of 0.6922 means 522 of the 1,696 test-set diabetics are missed. That miss rate is the main limitation of the result and is stated here, not hidden behind the 0.972 accuracy.
+
+### Threshold tuning for F1
+
+| Threshold | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Default 0.50 | 0.9720 | 0.9857 | 0.6922 | 0.8133 |
+| Tuned 0.42 | 0.9709 | 0.9537 | 0.7046 | 0.8104 |
+
+Tuning on training out-of-fold predictions moves recall from 0.6922 to 0.7046 but costs precision (0.9857 → 0.9537) and F1 (0.8133 → 0.8104) — so the tuned threshold is reported but the default 0.50 remains the better operating point on F1. Confusion matrix at the tuned threshold (rows actual, cols predicted): [[17,472, 58], [501, 1,195]].
+
+![Precision–recall curves, test set](figures/fig-02-precision-recall-curves.png)
+
+![Confusion matrices, all four real models](figures/fig-03-confusion-matrices.png)
+
+### What the models rely on
+
+**Random Forest — top 10 features:** hba1c_x_glucose 0.242, HbA1c_level 0.184, age_x_bmi 0.138, blood_glucose_level 0.119, metabolic_risk_count 0.118, age 0.087, bmi 0.058, hypertension 0.012, smoking_history No Info 0.007, smoking_history never 0.006.
+
+**XGBoost — top 10 features:** metabolic_risk_count 0.274, hba1c_x_glucose 0.253, HbA1c_level 0.198, blood_glucose_level 0.101, age_x_bmi 0.071, hypertension 0.026, smoking_history No Info 0.018, age 0.016, heart_disease 0.015, gender_Female 0.008.
+
+**LightGBM — top 10 features (split counts):** age_x_bmi 2006, bmi 1530, hba1c_x_glucose 1274, age 1114, HbA1c_level 920, blood_glucose_level 750, metabolic_risk_count 221, hypertension 212, gender_Female 188, smoking_history No Info 148.
+
+All three of my own features sit in the top 5 of the Random Forest and XGBoost rankings — the engineered features earn their place.
+
+![Random Forest feature importance (top 10)](figures/fig-04-feature-importance-random-forest.png)
+
+![XGBoost feature importance (top 10)](figures/fig-05-feature-importance-xgboost.png)
+
+![LightGBM feature importance (top 10)](figures/fig-06-feature-importance-lightgbm.png)
+
+## 8. Validation
+
+- **Cross-validation (2-fold, 15,000-row stratified subsample of training data):**
+
+| Model | CV accuracy | CV ROC-AUC | CV avg precision | CV recall (diabetic) |
+|---|---|---|---|---|
+| XGBoost | 0.9671 | 0.9764 | 0.8765 | 0.6625 |
+| LightGBM | 0.9499 | 0.9709 | 0.8593 | 0.7570 |
+| Random Forest | 0.9672 | 0.9645 | 0.8553 | 0.6633 |
+| Logistic Regression | 0.8871 | 0.9627 | 0.8189 | 0.8836 |
+| Dummy (majority) | 0.9089 | 0.5000 | 0.0911 | 0.0000 |
+
+CV and test agree closely for the headline model (XGBoost CV accuracy 0.9671 vs test 0.9720; CV ROC-AUC 0.9764 vs test 0.9771; CV average precision 0.8765 vs test 0.8812), so the test result is not a lucky split. Note the CV ran on a 15,000-row subsample with 2 folds — a deliberately light check; the test set of 19,226 is the real check.
+
+- **Train/test gap:** XGBoost train 0.9712, test 0.9720, gap −0.0008. Logistic Regression gap +0.0024, LightGBM +0.0147, Random Forest +0.0306 (train 0.9992, test 0.9685 — the forest memorises more, and its test score is lower for it). Dummy gap −0.0000.
+- **Overfit / underfit verdict:** no overfitting for the headline model. XGBoost's train and test accuracy are within 0.001 of each other, CV agrees with test on all four metrics, and the tuned threshold was chosen on training out-of-fold predictions only, never on the test set. Random Forest shows mild memorisation (train 0.9992) but its test score stays honest at 0.9685.
+- **Data quality:** 0 missing values; 3,854 exact duplicate rows removed before the split (duplicates straddling a random split would have inflated scores); the 18 "Other" gender rows dropped as too few to model.
+
+## 9. Final prediction demo
+
+The last notebook cell runs the best model (XGBoost, tuned threshold 0.42) live on 3 held-out test rows, chosen by a fixed rule — the first diabetic row and the first two non-diabetic rows in test order:
+
+| # | Predicted | True | P(diabetes) | Verdict |
+|---|---|---|---|---|
+| 1 (first diabetic test row) | no diabetes (0) | diabetes (1) | 0.045 | WRONG |
+| 2 (first non-diabetic test row) | no diabetes (0) | no diabetes (0) | 0.000 | CORRECT |
+| 3 (second non-diabetic test row) | no diabetes (0) | no diabetes (0) | 0.077 | CORRECT |
+
+**Correct: 2 / 3.** The miss is the point, not an embarrassment: the first diabetic in test order is missed with a predicted probability of only 0.045, which is exactly what a diabetic recall of 0.6922 looks like on a single row. The demo shows the model's real weakness, not a curated success.
+
+## 10. Future plan
+
+1. **Raise diabetic recall without wrecking precision:** cost-sensitive XGBoost (scale_pos_weight), or a recall floor enforced during threshold selection instead of pure F1.
+2. **More folds, full training data for CV:** the 2-fold CV on a 15,000-row subsample was a light check; repeat with 5 folds on the full training set and report fold spreads.
+3. **Calibration:** check whether predicted probabilities match observed diabetes rates per decile before anyone uses a probability as a risk score.
+4. **Temporal validation:** this data has no time information; with dates, a forward-in-time split would be the honest test.
+5. **More features from the same columns:** HbA1c bands (normal / prediabetes / diabetes cut-offs at 5.7 and 6.5), glucose bands, and interactions of smoking history with age.
+6. **Fairness checks:** performance by gender and age band, since the model will otherwise be quoted as a single number for everyone.
+
+## 11. References
+
+- Diabetes prediction dataset — 100,000 patient records with age, BMI, HbA1c, blood glucose, smoking history, hypertension, heart disease and diabetes status; shipped here as the local file `diabetes_prediction_dataset.csv`.
+- Scikit-learn — LogisticRegression, RandomForestClassifier, DummyClassifier, StratifiedKFold cross-validation, cross_val_predict, classification metrics, precision–recall curves.
+- XGBoost — gradient-boosted trees (XGBClassifier).
+- LightGBM — gradient-boosted trees (LGBMClassifier).
+- NumPy / pandas / Matplotlib / Seaborn — numerical work, data handling and figures.
+
+## 12. Reproducibility
+
+- **Notebook:** `03-diabetes-100k-github.ipynb` — 32 code cells, all executed with stored outputs (execution counts 1–32, 0 errors). Run top to bottom; it regenerates `results_summary.csv` from the local CSV file.
+- **Files needed in the same folder:** `diabetes_prediction_dataset.csv` (100,000 rows, 9 columns). The notebook loads the local file only — no download step and no external data path.
+- **Environment:** Python 3.12.3; NumPy, pandas, Matplotlib, Seaborn, scikit-learn, XGBoost, LightGBM. Random seeds are fixed (`random_state=42`) for the split, the models and cross-validation, so a rerun gives the same numbers.
+- **Split rule (exact):** after dropping 3,854 duplicate rows and 18 "Other" gender rows (96,128 rows), an 80/20 stratified split, seed 42 — train 76,902, test 19,226 (1,696 diabetics). CV is 2-fold stratified on a 15,000-row stratified subsample of the training data.
+- **Expected outputs:** XGBoost test accuracy 0.9720, ROC-AUC 0.9771, average precision 0.8812, diabetic recall 0.6922; dummy baseline 0.9118 accuracy with 0 recall; tuned threshold 0.42 (test F1 0.8104 vs 0.8133 at 0.50); final demo 2/3 correct.
+- **Figures:** all figures in `figures/` are the notebook's own stored plot outputs, extracted unchanged.
