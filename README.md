@@ -1,53 +1,41 @@
-# Diabetes Prediction — 100,000-Row Dataset, Random Forest (97%)
-An ML notebook, with a full 30-cell EDA,
-model training and validation. Per the user's rule for this repo, the notebook
-contains **code cells only — no markdown cells**.
-Training and results are identical to the checked baseline (same split, seed 42,
-same preprocessing, same Random Forest model and tuned version). Only the
-variable names were renamed consistently throughout the notebook, and 30 EDA
-cells (EDA 1–30) were added. Logistic Regression and k-NN were added as
-comparison baselines only; they do not change the main results.
-- **Dataset:** Diabetes Prediction Dataset — 100,000 rows, 8 features, target `diabetes` (0 = non-diabetic, 1 = diabetic); 91.5% non-diabetic, 8.5% diabetic
-- **Notebook:** `diabetes-prediction-100k-97.ipynb` (54 code cells, 0 markdown cells, executed, no errors)
-- **Full report:** `REPORT.md`
-## Results (verified, test set n=19,226, seed 42)
-The tuned Random Forest scores **0.9718** on the test set. But read the dummy baseline first: predicting "non-diabetic" for
-everyone already scores **0.9118**, because 91.18% of the cleaned data is
-non-diabetic. The model's real gain over doing nothing is 6 points of
-accuracy — and its recall for the diabetic class is only **0.68**.
-| Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
-|---|---|---|---|---|---|
-| Dummy (majority class) | 0.9118 | 0.0000 | 0.0000 | 0.0000 | 0.5000 |
-| Random Forest (default) | 0.9694 | 0.9410 | 0.6963 | 0.8004 | 0.9576 |
-| Random Forest (tuned, source best) | **0.9718** | 1.0000 | 0.6798 | 0.8094 | 0.9512 |
-| Logistic Regression | 0.9581 | 0.8543 | 0.6327 | 0.7270 | 0.9593 |
-| k-NN (k=5) | 0.9590 | 0.8726 | 0.6262 | 0.7291 | 0.9031 |
-5-fold CV (training set): Random Forest F1 0.7918, Logistic Regression F1 0.7294,
-k-NN (k=5) F1 0.7335. 10-fold CV (source method, full data): Random Forest
-accuracy 0.9684. Strongest features: HbA1c_level (0.388), then
-blood_glucose_level (0.325).
-![Target balance](outputs/figures/eda05_target_balance.png)
-![Correlation heatmap](outputs/figures/eda11_correlation_heatmap.png)
-![HbA1c by diabetes](outputs/figures/eda18_hba1c_box_by_diabetes.png)
-![Diabetes rate by blood glucose band](outputs/figures/eda27_glucose_bands.png)
-![Confusion matrices](outputs/figures/confusion_matrices.png)
-![ROC curves](outputs/figures/roc_curves.png)
-![Feature importance](outputs/figures/feature_importance.png)
-![Learning curve](outputs/figures/learning_curve_rf.png)
-## What's inside
-- `diabetes-prediction-100k-97.ipynb` — clean notebook: 30 EDA cells (EDA 1–EDA 30, code only),
-preprocessing, Random Forest + tuning, comparison baselines, validation (CV, confusion matrices, ROC, classification reports, MAE, fairness check)
-- `data/diabetes_prediction_dataset.csv` — dataset (100,000 rows)
-- `outputs/figures/` — 27 PNG charts
-- `outputs/tables/` — 27 CSV tables (model comparison, CV, classification report, dataset summary, …)
-## How to run
-```bash
-cd 03-diabetes-prediction-100k-97
-~/workspace/venv_nb/bin/python -m nbconvert --to notebook --execute \
-diabetes-prediction-100k-97.ipynb \
---output diabetes-prediction-100k-97.ipynb \
---ExecutePreprocessor.timeout=1800
-```
-Runs in about 24 minutes on 4 CPUs (most of it is the RandomizedSearchCV
-tuning, the 10-fold CV, the MAE pipeline and the learning curve) and
-regenerates `outputs/figures/` and `outputs/tables/`.
+# Diabetes Prediction — 100,000 Patients
+
+Predict diabetes from routine clinical measurements for 100,000 patients, with honest metrics for an imbalanced problem: only 8.5% of patients have diabetes, so a model that predicts "no diabetes" for everyone scores 91.5% accuracy and catches zero diabetics.
+
+## Results
+
+| Model | Accuracy | Precision | Recall (diabetic) | F1 | ROC-AUC | Avg precision |
+|---|---|---|---|---|---|---|
+| **XGBoost** | **0.9720** | **0.9857** | 0.6922 | **0.8133** | **0.9771** | **0.8812** |
+| LightGBM | 0.9142 | 0.5078 | **0.8974** | 0.6486 | 0.9767 | 0.8801 |
+| Random Forest | 0.9685 | 0.9361 | 0.6904 | 0.7947 | 0.9594 | 0.8540 |
+| Logistic Regression | 0.8884 | 0.4341 | 0.8738 | 0.5800 | 0.9608 | 0.8155 |
+| Dummy (majority) | 0.9118 | 0.0000 | 0.0000 | 0.0000 | 0.5000 | 0.0882 |
+
+- Test set: **19,226 held-out patients** (1,696 diabetics, 8.82%).
+- Best model by average precision: **XGBoost** — 2-fold CV accuracy 0.9671, test accuracy 0.9720, ROC-AUC 0.9771.
+- Honest limit, stated plainly: diabetic recall is 0.6922 — 522 of 1,696 test-set diabetics are missed. LightGBM catches more (recall 0.8974) but at precision 0.5078, about half false alarms.
+- Train/test gap for XGBoost is −0.0008 (train 0.9712, test 0.9720): no overfitting.
+- Final live demo in the notebook: **2/3 CORRECT** — the first diabetic test row is missed (P = 0.045), which is exactly what a 0.6922 recall looks like on a single row.
+
+## Data
+
+`diabetes_prediction_dataset.csv` — 100,000 patients, 9 columns (gender, age, hypertension, heart disease, smoking history, BMI, HbA1c, blood glucose, diabetes). 0 missing values; 3,854 exact duplicate rows removed and 18 "Other" gender rows dropped, leaving 96,128 rows. Three features of my own design are added: metabolic risk count (diabetes rate 0.007 at 0 flags, 0.795 at 5), HbA1c × glucose, and age × BMI — all three land in the top features of every tree model.
+
+![Distributions of age, BMI, HbA1c and glucose by diabetes status](figures/fig-01-distributions-by-diabetes.png)
+
+![Precision–recall curves, test set](figures/fig-02-precision-recall-curves.png)
+
+![Confusion matrices, all four real models](figures/fig-03-confusion-matrices.png)
+
+![XGBoost feature importance (top 10)](figures/fig-05-feature-importance-xgboost.png)
+
+## Files
+
+- `03-diabetes-100k-github.ipynb` — the full analysis, 32 code cells, executed with stored outputs (0 errors). Loads the local CSV file, builds three features of its own, trains four models, validates and tunes the decision threshold.
+- `REPORT.md` — the complete report: gap, innovation, methodology, dataset, results, validation, prediction demo, future plan, references, and rerun notes.
+- `figures/` — the notebook's own plot outputs: distributions by diabetes status, precision–recall curves, confusion matrices, feature importances (Random Forest, XGBoost, LightGBM).
+
+## Rerunning
+
+Python 3.12.3 with NumPy, pandas, Matplotlib, Seaborn, scikit-learn, XGBoost and LightGBM. Place `diabetes_prediction_dataset.csv` in the same folder as the notebook and run it top to bottom — it regenerates `results_summary.csv`. All random seeds are fixed (`random_state=42`), so a rerun gives the same numbers.
